@@ -21,11 +21,11 @@ C_FRONT="\033[1;96m"   # Ciano claro (Frontend :5173)
 # Detecta ambiente virtual Python
 if [ -x "$ROOT_DIR/.venv/bin/python" ]; then
     PYTHON="$ROOT_DIR/.venv/bin/python"
-    UVICORN="$ROOT_DIR/.venv/bin/uvicorn"
 else
     PYTHON="python3"
-    UVICORN="uvicorn"
 fi
+# Via "python -m": funciona mesmo se a venv tiver sido movida de pasta
+UVICORN=("$PYTHON" -m uvicorn)
 
 export PYTHONUNBUFFERED=1
 
@@ -123,27 +123,27 @@ echo -e "\n${C_DEL}::${C_RESET} ${C_BOLD}[3/3] Iniciando servicos (Pressione Ctr
 
 # 1. MS Estoque (:8001)
 run_service "INVENTORY" "$C_INV" \
-    "$UVICORN" inventory_service.inventory_app:app --port 8001 --log-level info
+    "${UVICORN[@]}" inventory_service.inventory_app:app --port 8001 --log-level info
 
 # 2. Mock Payment (:9000)
 run_service "MOCK-PAY" "$C_MOCK" \
-    "$UVICORN" mock_payment.mock_app:app --port 9000 --log-level info
+    "${UVICORN[@]}" mock_payment.mock_app:app --port 9000 --log-level info
 
 # 3. MS Pagamento (:8002)
 run_service "PAYMENT" "$C_PAY" \
-    "$UVICORN" payment_service.payment_app:app --port 8002 --log-level info
+    "${UVICORN[@]}" payment_service.payment_app:app --port 8002 --log-level info
 
 # 4. MS Entrega (Consumer RabbitMQ)
 run_service "DELIVERY" "$C_DEL" \
     "$PYTHON" delivery_service/delivery_main.py
 
-# 5. MS Promoções (Consumer RabbitMQ + Disparo Resend)
+# 5. MS Promoções (Consumer RabbitMQ + publica promocao.gerada)
 run_service "PROMOTION" "$C_PROMO" \
     "$PYTHON" promotion_service/promotion_main.py
 
-# 6. API Gateway / Pedidos (:8000)
+# 6. MS Principal / API Gateway GraphQL (:8000)
 run_service "GATEWAY" "$C_GW" \
-    "$UVICORN" order_service.gateway_app:app --port 8000 --log-level info
+    "${UVICORN[@]}" order_service.gateway_app:app --port 8000 --log-level info
 
 # 7. Frontend Vite (:5173) - desative passando --no-frontend se quiser so o backend
 if [ "$NO_FRONTEND" = false ] && [ -d "$ROOT_DIR/frontend" ]; then
@@ -154,8 +154,8 @@ fi
 echo -e "------------------------------------------------------------"
 echo -e "${C_BOLD}Endpoints ativos:${C_RESET}"
 echo -e "  * Frontend      -> http://localhost:5173"
-echo -e "  * API Gateway   -> http://localhost:8000"
-echo -e "  * MS Estoque    -> http://localhost:8001"
+echo -e "  * API Gateway   -> http://localhost:8000/graphql  (GraphiQL no navegador)"
+echo -e "  * MS Estoque    -> http://localhost:8001/graphql"
 echo -e "  * MS Pagamento  -> http://localhost:8002"
 echo -e "  * Mock Payment  -> http://localhost:9000"
 echo -e "  * RabbitMQ UI   -> http://localhost:15672 (guest/guest)"

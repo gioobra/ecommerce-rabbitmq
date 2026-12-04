@@ -85,7 +85,7 @@ body {
   box-shadow: 0 0 8px rgba(0, 255, 102, 0.3);
 }
 
-.sse-status {
+.ws-status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -97,32 +97,32 @@ body {
   user-select: none;
 }
 
-.sse-dot {
+.ws-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   display: inline-block;
 }
 
-.sse-status.online {
+.ws-status.online {
   color: #00ff66;
   background: #00ff6615;
   border: 1px solid #00ff6640;
 }
 
-.sse-status.online .sse-dot {
+.ws-status.online .ws-dot {
   background-color: #00ff66;
   box-shadow: 0 0 8px #00ff66;
   animation: pulse-matrix 1.8s infinite;
 }
 
-.sse-status.offline {
+.ws-status.offline {
   color: #ff4d4d;
   background: #ff4d4d15;
   border: 1px solid #ff4d4d40;
 }
 
-.sse-status.offline .sse-dot {
+.ws-status.offline .ws-dot {
   background-color: #ff4d4d;
   box-shadow: 0 0 8px #ff4d4d;
 }
@@ -331,7 +331,7 @@ body {
   cursor: not-allowed;
 }
 
-/* Painel inferior (Pedidos + SSE) */
+/* Painel inferior (Pedidos + console de eventos) */
 .painel-inferior {
   display: grid;
   grid-template-columns: 1.7fr 1.3fr;
@@ -339,7 +339,7 @@ body {
 }
 
 .pedidos-section,
-.sse-section {
+.ws-section {
   background: #0a0f0d;
   padding: 22px 26px;
   border-radius: 8px;
@@ -348,7 +348,7 @@ body {
 }
 
 .pedidos-section h2,
-.sse-header h2 {
+.ws-header h2 {
   margin: 0 0 18px 0;
   color: #00ff66;
   font-size: 1.15rem;
@@ -469,8 +469,8 @@ body {
   background-color: #3d1414;
 }
 
-/* Console SSE */
-.sse-header {
+/* Console de eventos (GraphQL Subscription) */
+.ws-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -493,7 +493,7 @@ body {
   border-color: #00ff66;
 }
 
-.terminal-sse {
+.terminal-ws {
   background-color: #050807;
   color: #38bdf8;
   font-family: inherit;
@@ -575,24 +575,6 @@ body {
 .form-group label {
   font-size: 0.85rem;
   color: #8b949e;
-}
-
-.input-email-promocao {
-  max-width: 480px;
-  padding: 10px 14px;
-  background: #050807;
-  color: #00ff66;
-  border: 1px solid #1b3d2b;
-  border-radius: 4px;
-  font-size: 0.9rem;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.input-email-promocao:focus {
-  border-color: #00ff66;
-  box-shadow: 0 0 8px rgba(0, 255, 102, 0.3);
 }
 
 .categorias-checkboxes {
@@ -680,4 +662,159 @@ body {
   background-color: #ef444415;
   color: #f87171;
   border: 1px solid #ef444440;
+}
+
+/* Painel de promoções: inscrição + feed em tempo real */
+.painel-promocoes {
+  display: grid;
+  grid-template-columns: 1.7fr 1.3fr;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.painel-promocoes .promocoes-section {
+  margin-bottom: 0;
+}
+
+.checkbox-item.inscrita {
+  border-color: #00ff6660;
+  color: #00ff66;
+  cursor: default;
+}
+
+.interesses-ativos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.chip-interesse {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 12px;
+  background: #0e291e;
+  border: 1px solid #00ff6660;
+  border-radius: 4px;
+  color: #00ff66;
+  font-size: 0.8rem;
+}
+
+.btn-chip-remover {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: #8b949e;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.btn-chip-remover:hover:not(:disabled) {
+  color: #f87171;
+  border-color: #ef444460;
+}
+
+.btn-cancelar-todas {
+  background: transparent;
+  border: 1px solid #ef444440;
+  border-radius: 4px;
+  color: #f87171;
+  font-family: inherit;
+  font-size: 0.75rem;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.btn-cancelar-todas:hover:not(:disabled) {
+  background: #ef444415;
+}
+
+.btn-chip-remover:disabled,
+.btn-cancelar-todas:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.promo-feed-section {
+  background: #0a0f0d;
+  padding: 22px 26px;
+  border-radius: 8px;
+  border: 1px solid #142a1e;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.promo-feed-section h2 {
+  margin: 0 0 18px 0;
+  color: #00ff66;
+  font-size: 1.15rem;
+  letter-spacing: 0.5px;
+}
+
+.promo-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.promo-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #050807;
+  border: 1px solid #142a1e;
+  border-left: 3px solid #00ff66;
+  border-radius: 4px;
+  padding: 10px 12px;
+  animation: promo-entrada 0.35s ease-out;
+}
+
+.promo-desconto {
+  min-width: 64px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #060907;
+  background: #00ff66;
+  border-radius: 3px;
+  padding: 6px 4px;
+}
+
+.promo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: #e2e8f0;
+  font-size: 0.85rem;
+}
+
+.promo-meta {
+  color: #8b949e;
+  font-size: 0.72rem;
+}
+
+@keyframes promo-entrada {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .painel-promocoes {
+    grid-template-columns: 1fr;
+  }
 }

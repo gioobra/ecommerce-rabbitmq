@@ -1,22 +1,25 @@
+"""Hub de eventos em memória que alimenta as GraphQL Subscriptions.
+
+O consumer do RabbitMQ roda em outra thread; o hub entrega cada evento na fila
+asyncio de cada subscription aberta, de forma segura entre threads.
+"""
+
 import asyncio
-import json
 import logging
 import threading
 from typing import Any
 
-log = logging.getLogger("gateway.sse")
+log = logging.getLogger("gateway.hub")
 
-MAX_PER_CLIENT = 10
+MAX_PER_CLIENT = 20   # cada aba abre 2 subscriptions (pedidos + promoções)
 QUEUE_SIZE = 100
+
+TOPICO_PEDIDO = "pedido"
+TOPICO_PROMOCAO = "promocao"
 
 
 class TooManyConnections(Exception):
     pass
-
-
-def format_sse(event: str, data: Any) -> str:
-    """Formata um evento SSE. O JSON compacto não tem quebras de linha."""
-    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 def order_event(order: dict[str, Any], change: dict[str, Any]) -> dict[str, Any]:
@@ -31,15 +34,17 @@ def order_event(order: dict[str, Any], change: dict[str, Any]) -> dict[str, Any]
 
 
 class Subscription:
-    def __init__(self, client_id: str, loop: asyncio.AbstractEventLoop, maxsize: int = QUEUE_SIZE) -> None:
+    def __init__(self, client_id: str, topic: str, loop: asyncio.AbstractEventLoop,
+                 maxsize: int = QUEUE_SIZE) -> None:
         self.client_id = client_id
+        self.topic = topic
         self.loop = loop
         self.queue: asyncio.Queue = asyncio.Queue(maxsize=maxsize)
 
 
-def _put_dropping_oldest(queue: asyncio.Queue, item: dict[str, Any]) -> None:
-    """Executa no loop do FastAPI. Cliente lento perde os eventos mais antigos
-    (o estado atual é recuperável pelo snapshot da reconexão)."""
+def _put_dropping_oldest(queue: asyncio.Queue, item: Any) -> None:
+    """Executa no event loop. Cliente lento perde os eventos mais antigos
+    (o estado atual dos pedidos é recuperável pela Query `pedidos`)."""
     while True:
         try:
             queue.put_nowait(item)
@@ -51,7 +56,7 @@ def _put_dropping_oldest(queue: asyncio.Queue, item: dict[str, Any]) -> None:
                 pass
 
 
-class SSEHub:
+class EventHub:
     def __init__(self, max_per_client: int = MAX_PER_CLIENT) -> None:
         self._lock = threading.Lock()
         self._subs: dict[str, set[Subscription]] = {}
@@ -63,17 +68,15 @@ class SSEHub:
                 return len(self._subs.get(client_id, ()))
             return sum(len(s) for s in self._subs.values())
 
-    def is_full(self, client_id: str) -> bool:
-        return self.count(client_id) >= self._max
-
-    def subscribe(self, client_id: str, loop: asyncio.AbstractEventLoop | None = None) -> Subscription:
+    def subscribe(self, client_id: str, topic: str,
+                  loop: asyncio.AbstractEventLoop | None = None) -> Subscription:
         """Deve ser chamado dentro do event loop (ou receber o loop)."""
         loop = loop or asyncio.get_running_loop()
         with self._lock:
             subs = self._subs.setdefault(client_id, set())
             if len(subs) >= self._max:
                 raise TooManyConnections(client_id)
-            sub = Subscription(client_id, loop)
+            sub = Subscription(client_id, topic, loop)
             subs.add(sub)
             return sub
 
@@ -85,13 +88,15 @@ class SSEHub:
                 if not subs:
                     del self._subs[sub.client_id]
 
-    def publish(self, client_id: str, event: str, data: Any) -> None:
-        """Seguro para chamar de qualquer thread."""
+    def publish(self, client_id: str, topic: str, data: Any) -> int:
+        """Seguro para chamar de qualquer thread. Retorna quantas subscriptions receberam."""
         with self._lock:
-            targets = list(self._subs.get(client_id, ()))
-        item = {"event": event, "data": data}
+            targets = [s for s in self._subs.get(client_id, ()) if s.topic == topic]
+        entregues = 0
         for sub in targets:
             try:
-                sub.loop.call_soon_threadsafe(_put_dropping_oldest, sub.queue, item)
+                sub.loop.call_soon_threadsafe(_put_dropping_oldest, sub.queue, data)
+                entregues += 1
             except RuntimeError:  # loop já fechado
                 self.unsubscribe(sub)
+        return entregues

@@ -22,23 +22,19 @@ export interface Pedido{
     checkout_url?: string | null;
     nota_fiscal?: string | null;
     motivo?: string | null;
-    criado_em?: string;
-    atualizado_em?: string;
+    criado_em?: number;
+    atualizado_em?: number;
     historico?: Array<{
         status: string;
         detalhe: string;
-        timestamp: string | number;
+        timestamp: number;
     }>;
-}
-
-export interface SnapshotEventData{
-    pedidos: Pedido[];
 }
 
 export interface PedidoEventData{
     order_id: string;
     status: string;
     detalhe: string;
-    timestamp: string | number;
+    timestamp: number;
     pedido: Pedido;
 }
