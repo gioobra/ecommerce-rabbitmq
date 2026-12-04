@@ -1,14 +1,20 @@
 import { useState, useEffect, type FormEvent } from "react";
-import { buscarCategorias, cadastrarInteressePromocao } from "../services/api";
+import {
+  buscarCategorias,
+  buscarInteresses,
+  registrarInteresse,
+  cancelarInteresse,
+} from "../services/api";
 
 interface PromocoesFormProps {
-  clientId?: string;
+  clientId: string;
+  clientIdValido: boolean;
 }
 
-export function PromocoesForm({ clientId }: PromocoesFormProps) {
-  const [email, setEmail] = useState<string>("");
+export function PromocoesForm({ clientId, clientIdValido }: PromocoesFormProps) {
   const [categoriasDisponiveis, setCategoriasDisponiveis] = useState<string[]>([]);
   const [categoriasSelecionadas, setCategoriasSelecionadas] = useState<string[]>([]);
+  const [inscritas, setInscritas] = useState<string[]>([]);
   const [carregandoCategorias, setCarregandoCategorias] = useState<boolean>(true);
   const [enviando, setEnviando] = useState<boolean>(false);
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
@@ -18,10 +24,7 @@ export function PromocoesForm({ clientId }: PromocoesFormProps) {
     async function carregar() {
       try {
         setCarregandoCategorias(true);
-        const cats = await buscarCategorias();
-        setCategoriasDisponiveis(cats);
-        // Deixa todas marcadas por padrão para conveniência
-        setCategoriasSelecionadas(cats);
+        setCategoriasDisponiveis(await buscarCategorias());
       } catch (err) {
         console.error("Erro ao carregar categorias:", err);
         setMensagemErro("Não foi possível carregar as categorias de promoção.");
@@ -32,76 +35,78 @@ export function PromocoesForm({ clientId }: PromocoesFormProps) {
     carregar();
   }, []);
 
+  // Inscrições atuais do cliente (o componente é remontado ao trocar de CLIENT_ID)
+  useEffect(() => {
+    if (!clientIdValido) return;
+    let ativo = true;
+    buscarInteresses(clientId)
+      .then((cats) => ativo && setInscritas(cats))
+      .catch((err) => console.error("Erro ao carregar interesses:", err));
+    return () => {
+      ativo = false;
+    };
+  }, [clientId, clientIdValido]);
+
+  const estaInscrita = (cat: string) =>
+    inscritas.some((i) => i.toLowerCase() === cat.toLowerCase());
+
   function toggleCategoria(cat: string) {
-    setCategoriasSelecionadas((atuais) => {
-      if (atuais.includes(cat)) {
-        return atuais.filter((c) => c !== cat);
-      }
-      return [...atuais, cat];
-    });
+    setCategoriasSelecionadas((atuais) =>
+      atuais.includes(cat) ? atuais.filter((c) => c !== cat) : [...atuais, cat]
+    );
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function executar(acao: () => Promise<string[]>, sucesso: string) {
     setMensagemSucesso(null);
     setMensagemErro(null);
-
-    const emailLimpo = email.trim();
-    if (!emailLimpo || !emailLimpo.includes("@")) {
-      setMensagemErro("Por favor, informe um endereço de e-mail válido.");
-      return;
-    }
-
-    if (categoriasSelecionadas.length === 0) {
-      setMensagemErro("Selecione pelo menos uma categoria de interesse.");
-      return;
-    }
-
     try {
       setEnviando(true);
-      await cadastrarInteressePromocao({
-        email: emailLimpo,
-        categorias: categoriasSelecionadas,
-        client_id: clientId,
-      });
-      setMensagemSucesso(
-        `Inscrição realizada com sucesso! As melhores ofertas serão enviadas para ${emailLimpo}.`
-      );
-      setEmail("");
+      setInscritas(await acao());
+      setMensagemSucesso(sucesso);
     } catch (err) {
-      console.error("Erro ao cadastrar interesse:", err);
-      setMensagemErro("Falha ao cadastrar interesse. Tente novamente mais tarde.");
+      console.error("Erro na inscrição de promoções:", err);
+      setMensagemErro(
+        `Falha na operação: ${err instanceof Error ? err.message : "tente novamente mais tarde."}`
+      );
     } finally {
       setEnviando(false);
     }
   }
 
+  async function handleRegistrar(e: FormEvent) {
+    e.preventDefault();
+    if (categoriasSelecionadas.length === 0) {
+      setMensagemErro("Selecione pelo menos uma categoria de interesse.");
+      return;
+    }
+    const cats = categoriasSelecionadas;
+    await executar(
+      () => registrarInteresse(clientId, cats),
+      `Inscrição registrada em: ${cats.join(", ")}. As promoções chegam no PROMO_FEED.`
+    );
+    setCategoriasSelecionadas([]);
+  }
+
+  function handleCancelar(cat?: string) {
+    executar(
+      () => cancelarInteresse(clientId, cat ? [cat] : undefined),
+      cat ? `Interesse em ${cat} cancelado.` : "Todas as inscrições foram canceladas."
+    );
+  }
+
+  const bloqueado = enviando || !clientIdValido;
+
   return (
     <section className="promocoes-section">
       <div className="promocoes-header">
-        <h2>SUBSCRIPTION_ENGINE // EMAIL_NOTIFIER</h2>
+        <h2>SUBSCRIPTION_ENGINE // PROMO_CHANNELS</h2>
         <p className="promocoes-subtitulo">
-          Cadastre seu endereço de e-mail e selecione os canais de hardware para receber despachos de ofertas.
+          Inscreva o operador {clientId || "?"} nos canais de hardware: as promoções novas
+          chegam em tempo real pela subscription <code>promocao_gerada</code>.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="promocoes-form">
-        <div className="form-group">
-          <label htmlFor="promo-email">
-            <strong>TARGET_EMAIL:</strong>
-          </label>
-          <input
-            id="promo-email"
-            type="email"
-            className="input-email-promocao"
-            placeholder="operator@cyberspace.net"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={enviando}
-            required
-          />
-        </div>
-
+      <form onSubmit={handleRegistrar} className="promocoes-form">
         <div className="form-group">
           <label>
             <strong>CHANNELS_OF_INTEREST:</strong>
@@ -112,17 +117,20 @@ export function PromocoesForm({ clientId }: PromocoesFormProps) {
             <p className="texto-carregando">Nenhum canal de hardware disponível.</p>
           ) : (
             <div className="categorias-checkboxes">
-              {categoriasDisponiveis.map((cat) => (
-                <label key={cat} className="checkbox-item">
-                  <input
-                    type="checkbox"
-                    checked={categoriasSelecionadas.includes(cat)}
-                    onChange={() => toggleCategoria(cat)}
-                    disabled={enviando}
-                  />
-                  <span>[ {cat} ]</span>
-                </label>
-              ))}
+              {categoriasDisponiveis.map((cat) => {
+                const inscrita = estaInscrita(cat);
+                return (
+                  <label key={cat} className={`checkbox-item ${inscrita ? "inscrita" : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={inscrita || categoriasSelecionadas.includes(cat)}
+                      onChange={() => toggleCategoria(cat)}
+                      disabled={bloqueado || inscrita}
+                    />
+                    <span>[ {cat} ]{inscrita && " · INSCRITO"}</span>
+                  </label>
+                );
+              })}
             </div>
           )}
         </div>
@@ -130,22 +138,47 @@ export function PromocoesForm({ clientId }: PromocoesFormProps) {
         <button
           type="submit"
           className="btn-inscrever-promocao"
-          disabled={enviando || carregandoCategorias || categoriasSelecionadas.length === 0}
+          disabled={bloqueado || carregandoCategorias || categoriasSelecionadas.length === 0}
         >
-          {enviando ? "PROCESSANDO..." : "[ REGISTRAR INSCRIÇÃO ]"}
+          {enviando ? "PROCESSANDO..." : "[ REGISTRAR INTERESSE ]"}
         </button>
 
-        {mensagemSucesso && (
-          <div className="msg-promocao sucesso">
-            [SUCCESS] {mensagemSucesso}
-          </div>
-        )}
+        <div className="form-group">
+          <label>
+            <strong>ACTIVE_SUBSCRIPTIONS:</strong>
+          </label>
+          {inscritas.length === 0 ? (
+            <p className="texto-vazio">Nenhuma inscrição ativa.</p>
+          ) : (
+            <div className="interesses-ativos">
+              {inscritas.map((cat) => (
+                <span key={cat} className="chip-interesse">
+                  {cat}
+                  <button
+                    type="button"
+                    className="btn-chip-remover"
+                    title={`Cancelar interesse em ${cat}`}
+                    onClick={() => handleCancelar(cat)}
+                    disabled={bloqueado}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                className="btn-cancelar-todas"
+                onClick={() => handleCancelar()}
+                disabled={bloqueado}
+              >
+                [ CANCELAR TODAS ]
+              </button>
+            </div>
+          )}
+        </div>
 
-        {mensagemErro && (
-          <div className="msg-promocao erro">
-            [ERROR] {mensagemErro}
-          </div>
-        )}
+        {mensagemSucesso && <div className="msg-promocao sucesso">[SUCCESS] {mensagemSucesso}</div>}
+        {mensagemErro && <div className="msg-promocao erro">[ERROR] {mensagemErro}</div>}
       </form>
     </section>
   );

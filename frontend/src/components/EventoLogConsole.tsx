@@ -1,15 +1,15 @@
 import type { PedidoEventData } from "../types/order";
 
-interface SseLogConsoleProps {
+interface EventoLogConsoleProps {
   logs: PedidoEventData[];
   onLimparLogs: () => void;
 }
 
-export function SseLogConsole({ logs, onLimparLogs }: SseLogConsoleProps) {
+export function EventoLogConsole({ logs, onLimparLogs }: EventoLogConsoleProps) {
   return (
-    <section className="sse-section">
-      <div className="sse-header">
-        <h2>EVENT_STREAM // SSE_DEBUG_CONSOLE</h2>
+    <section className="ws-section">
+      <div className="ws-header">
+        <h2>EVENT_STREAM // GRAPHQL_SUBSCRIPTION</h2>
         {logs.length > 0 && (
           <button className="btn-limpar-logs" onClick={onLimparLogs}>
             [ FLUSH_LOGS ]
@@ -17,10 +17,10 @@ export function SseLogConsole({ logs, onLimparLogs }: SseLogConsoleProps) {
         )}
       </div>
 
-      <div className="terminal-sse">
+      <div className="terminal-ws">
         {logs.length === 0 ? (
           <p className="terminal-vazio">
-            &gt; Aguardando telemetria de eventos RabbitMQ...
+            &gt; subscription pedido_atualizado ativa. Aguardando eventos...
           </p>
         ) : (
           logs.map((log, index) => (
