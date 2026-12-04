@@ -10,14 +10,13 @@ from typing import Any, Iterator
 DEFAULT_DB: Path = Path(__file__).resolve().parent / "promotion.db"
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS interesses (
-    email       TEXT    NOT NULL,
+CREATE TABLE IF NOT EXISTS interesses_cliente (
+    client_id   TEXT    NOT NULL,
     categoria   TEXT    NOT NULL,
-    client_id   TEXT,
     criado_em   INTEGER NOT NULL,
-    PRIMARY KEY (email, categoria)
+    PRIMARY KEY (client_id, categoria)
 );
-CREATE INDEX IF NOT EXISTS idx_interesses_categoria ON interesses (categoria);
+CREATE INDEX IF NOT EXISTS idx_interesses_cliente_categoria ON interesses_cliente (categoria);
 """
 
 
@@ -73,66 +72,52 @@ class PromotionRepository:
         finally:
             self._close_quietly(conn)
 
-    def save_interests(self, email: str, categorias: list[str], client_id: str | None = None) -> list[str]:
-        """Salva ou atualiza as categorias de interesse de um e-mail de forma atômica."""
-        email_clean = email.strip().lower()
+    def save_interests(self, client_id: str, categorias: list[str]) -> list[str]:
+        """Salva (ou renova) as categorias de interesse de um cliente de forma atômica."""
         now = _now()
-        cats_clean = sorted(list({c.strip() for c in categorias if c.strip()}))
-
+        cats_clean = sorted({c.strip() for c in categorias if c.strip()})
         with self._tx() as conn:
             for cat in cats_clean:
                 conn.execute(
-                    "INSERT INTO interesses (email, categoria, client_id, criado_em) "
-                    "VALUES (?, ?, ?, ?) "
-                    "ON CONFLICT(email, categoria) DO UPDATE SET client_id = excluded.client_id, criado_em = excluded.criado_em",
-                    (email_clean, cat, client_id, now),
+                    "INSERT INTO interesses_cliente (client_id, categoria, criado_em) VALUES (?, ?, ?) "
+                    "ON CONFLICT(client_id, categoria) DO UPDATE SET criado_em = excluded.criado_em",
+                    (client_id, cat, now),
                 )
         return cats_clean
 
-    def list_subscribers_by_category(self, categoria: str) -> list[str]:
-        """Retorna a lista de e-mails interessados em uma determinada categoria."""
-        cat_clean = categoria.strip().lower()
-        conn = self._connect()
-        try:
-            rows = conn.execute(
-                "SELECT DISTINCT email FROM interesses WHERE LOWER(categoria) = ? ORDER BY email",
-                (cat_clean,),
-            ).fetchall()
-            return [str(r["email"]) for r in rows]
-        finally:
-            self._close_quietly(conn)
+    def remove_interests(self, client_id: str, categorias: list[str] | None = None) -> int:
+        """Remove as categorias informadas do cliente (ou todas, se None). Retorna quantas removeu."""
+        with self._tx() as conn:
+            if categorias is None:
+                cur = conn.execute("DELETE FROM interesses_cliente WHERE client_id = ?", (client_id,))
+            else:
+                cats = [c.strip().lower() for c in categorias if c.strip()]
+                cur = conn.execute(
+                    f"DELETE FROM interesses_cliente WHERE client_id = ? "
+                    f"AND LOWER(categoria) IN ({','.join('?' * len(cats))})",
+                    (client_id, *cats),
+                ) if cats else None
+            return cur.rowcount if cur else 0
 
     def list_categories_with_subscribers(self) -> list[str]:
         """Retorna todas as categorias que possuem pelo menos um cliente inscrito."""
         conn = self._connect()
         try:
             rows = conn.execute(
-                "SELECT DISTINCT categoria FROM interesses ORDER BY categoria"
+                "SELECT DISTINCT categoria FROM interesses_cliente ORDER BY categoria"
             ).fetchall()
             return [str(r["categoria"]) for r in rows]
         finally:
             self._close_quietly(conn)
 
-    def get_interests_by_email(self, email: str) -> list[str]:
-        """Retorna as categorias de interesse de um e-mail."""
-        email_clean = email.strip().lower()
+    def get_interests(self, client_id: str) -> list[str]:
+        """Retorna as categorias de interesse de um cliente."""
         conn = self._connect()
         try:
             rows = conn.execute(
-                "SELECT categoria FROM interesses WHERE LOWER(email) = ? ORDER BY categoria",
-                (email_clean,),
+                "SELECT categoria FROM interesses_cliente WHERE client_id = ? ORDER BY categoria",
+                (client_id,),
             ).fetchall()
             return [str(r["categoria"]) for r in rows]
-        finally:
-            self._close_quietly(conn)
-
-    def list_all_interests(self) -> list[dict[str, Any]]:
-        """Lista todas as inscrições registradas."""
-        conn = self._connect()
-        try:
-            rows = conn.execute(
-                "SELECT email, categoria, client_id, criado_em FROM interesses ORDER BY criado_em DESC"
-            ).fetchall()
-            return [dict(r) for r in rows]
         finally:
             self._close_quietly(conn)

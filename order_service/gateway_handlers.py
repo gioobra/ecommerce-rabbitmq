@@ -1,4 +1,4 @@
-"""Consumo dos eventos de Estoque, Pagamento e Entrega pelo Gateway."""
+"""Consumo dos eventos de Estoque, Pagamento, Entrega e Promoções pelo Gateway."""
 
 import logging
 from typing import Any, Callable
@@ -6,7 +6,7 @@ from typing import Any, Callable
 from events import (
     PEDIDO_ESTOQUE_OK, ESTOQUE_INDISPONIVEL as EV_ESTOQUE_INDISPONIVEL, PAGAMENTO_LINK_CRIADO,
     PAGAMENTO_APROVADO as EV_PAGAMENTO_APROVADO, PAGAMENTO_RECUSADO as EV_PAGAMENTO_RECUSADO,
-    PEDIDO_ENVIADO, PEDIDO_EXCLUIDO,
+    PEDIDO_ENVIADO, PEDIDO_EXCLUIDO, PROMOCAO_GERADA,
 )
 from messaging import TransientError
 from gateway_store import (
@@ -17,6 +17,7 @@ from gateway_store import (
 log = logging.getLogger("gateway")
 
 Publish = Callable[[str, dict[str, Any]], Any]
+OnPromocao = Callable[[dict[str, Any]], Any]
 
 # evento -> (novo status, status de origem permitidos, texto padrão)
 REGRAS: dict[str, tuple[str, set[str], str]] = {
@@ -41,10 +42,15 @@ def _fields_from(event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
-def make_handler(store, publish: Publish):
+def make_handler(store, publish: Publish, on_promocao: OnPromocao | None = None):
     """Handler passado ao consumer do Gateway."""
 
     def handler(event_type: str, payload: dict[str, Any], envelope: dict[str, Any]) -> None:
+        if event_type == PROMOCAO_GERADA:
+            if on_promocao is not None:
+                on_promocao(payload)
+            return
+
         order_id = str(payload.get("order_id") or "")
         regra = REGRAS.get(event_type)
         if not order_id or regra is None:
