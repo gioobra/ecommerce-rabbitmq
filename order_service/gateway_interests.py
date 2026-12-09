@@ -10,7 +10,6 @@ import threading
 class InterestStore:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        # client_id -> {categoria em minúsculas: nome original}
         self._interesses: dict[str, dict[str, str]] = {}
 
     def get(self, client_id: str) -> list[str]:

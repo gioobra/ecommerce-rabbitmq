@@ -46,7 +46,6 @@ def create_app(repo: InventoryRepository | None = None, enable_messaging: bool =
     app = FastAPI(title="MS Estoque", lifespan=lifespan)
     app.state.repo = repo
 
-    # Query GraphQL consumida pelo MS Principal (produtos disponíveis e categorias)
     app.include_router(GraphQLRouter(schema), prefix="/graphql")
 
     @app.get("/health")
