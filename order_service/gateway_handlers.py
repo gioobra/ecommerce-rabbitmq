@@ -19,7 +19,7 @@ log = logging.getLogger("gateway")
 Publish = Callable[[str, dict[str, Any]], Any]
 OnPromocao = Callable[[dict[str, Any]], Any]
 
-# evento -> (novo status, status de origem permitidos, texto padrão)
+
 REGRAS: dict[str, tuple[str, set[str], str]] = {
     PEDIDO_ESTOQUE_OK: (ESTOQUE_CONFIRMADO, {CRIADO}, "Estoque confirmado"),
     EV_ESTOQUE_INDISPONIVEL: (ESTOQUE_INDISPONIVEL, {CRIADO}, "Estoque indisponível"),

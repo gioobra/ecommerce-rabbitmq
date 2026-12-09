@@ -11,7 +11,7 @@ from typing import Any
 
 log = logging.getLogger("gateway.hub")
 
-MAX_PER_CLIENT = 20   # cada aba abre 2 subscriptions (pedidos + promoções)
+MAX_PER_CLIENT = 20 
 QUEUE_SIZE = 100
 
 TOPICO_PEDIDO = "pedido"
@@ -97,6 +97,6 @@ class EventHub:
             try:
                 sub.loop.call_soon_threadsafe(_put_dropping_oldest, sub.queue, data)
                 entregues += 1
-            except RuntimeError:  # loop já fechado
+            except RuntimeError: 
                 self.unsubscribe(sub)
         return entregues

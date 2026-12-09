@@ -81,7 +81,6 @@ def create_app(
     app.state.hub = EventHub()
     app.state.interests = InterestStore()
 
-    # Subscription de pedidos: cada mudança de estado vira um evento para o dono do pedido
     app.state.store.add_listener(
         lambda order, change: app.state.hub.publish(order["client_id"], TOPICO_PEDIDO, order_event(order, change))
     )

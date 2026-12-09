@@ -31,7 +31,6 @@ MAX_CATEGORIAS = 20
 MAX_TAM_CATEGORIA = 60
 
 
-# ------------------------------------------------------------------ tipos
 
 @strawberry.type
 class Produto:
@@ -120,8 +119,6 @@ class InteressePromocao:
     categorias: list[str]
 
 
-# ------------------------------------------------------- conversão dict -> tipo
-
 T = TypeVar("T")
 
 
@@ -155,10 +152,8 @@ def to_pedido_evento(e: dict[str, Any]) -> PedidoEvento:
                         timestamp=e["timestamp"], pedido=to_pedido(e["pedido"]))
 
 
-# --------------------------------------------------------------- auxiliares
 
 def _state(info: Info):
-    # Em HTTP o contexto traz o Request; em WebSocket, o próprio WebSocket. Ambos têm .app
     return info.context["request"].app.state
 
 
@@ -194,9 +189,6 @@ def _pedido_do_cliente(info: Info, client_id: str, order_id: str) -> dict[str, A
         raise _erro("Pedido pertence a outro cliente", "FORBIDDEN")
     return order
 
-
-# ------------------------------------------------------------------ queries
-
 @strawberry.type
 class Query:
     @strawberry.field(description="Produtos disponíveis em estoque (consultados no MS Estoque via GraphQL).")
@@ -229,8 +221,6 @@ class Query:
         _validar_client_id(client_id)
         return _state(info).interests.get(client_id)
 
-
-# ---------------------------------------------------------------- mutations
 
 @strawberry.type
 class Mutation:
@@ -283,7 +273,6 @@ class Mutation:
         cats = _validar_categorias(categorias)
         interests = _state(info).interests
         anteriores = interests.get(client_id)
-        # Registra antes de publicar: a oferta de boas-vindas pode voltar muito rápido
         atuais = interests.register(client_id, cats)
         try:
             await _publicar(info, INTERESSE_PROMOCAO, {"client_id": client_id, "categorias": cats})
@@ -310,8 +299,6 @@ class Mutation:
             raise _erro("Mensageria indisponível. Tente novamente.", "SERVICE_UNAVAILABLE")
         return InteressePromocao(client_id=client_id, categorias=restantes)
 
-
-# ------------------------------------------------------------ subscriptions
 
 async def _escutar(info: Info, client_id: str, topico: str) -> AsyncGenerator[dict[str, Any], None]:
     _validar_client_id(client_id)

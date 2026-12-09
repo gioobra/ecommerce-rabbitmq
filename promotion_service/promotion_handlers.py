@@ -42,7 +42,6 @@ class PromotionEngine:
         if not categoria:
             categorias_com_inscritos = self.repo.list_categories_with_subscribers()
             if categorias_com_inscritos and random.random() < 0.8:
-                # 80% das vezes sorteia uma categoria que já tem clientes aguardando ofertas
                 categoria = random.choice(categorias_com_inscritos)
             else:
                 categoria = random.choice(list(self.catalogo.keys()))
@@ -91,7 +90,6 @@ def make_handler(repo: PromotionRepository, engine: PromotionEngine | None = Non
             salvas = repo.save_interests(client_id, categorias)
             log.info("[INTERESSE REGISTRADO] Cliente '%s' em: %s", client_id, salvas)
 
-            # Oferta de boas-vindas imediata na primeira categoria de interesse
             if engine and salvas:
                 try:
                     engine.generate_and_publish(salvas[0])
@@ -99,7 +97,6 @@ def make_handler(repo: PromotionRepository, engine: PromotionEngine | None = Non
                     log.warning("Erro ao publicar oferta de boas-vindas: %s", exc)
 
         elif event_type == INTERESSE_CANCELADO:
-            # categorias ausente/nula = cancelar todas as inscrições do cliente
             categorias = _categorias(payload.get("categorias"))
             removidas = repo.remove_interests(client_id, categorias)
             log.info(

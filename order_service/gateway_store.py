@@ -38,7 +38,7 @@ class OrderStore:
 
 
     def add_listener(self, fn: Listener) -> None:
-        """fn(pedido, mudanca) é chamada a cada mudança de estado (usado pelo SSE no Bloco 3)."""
+        """fn(pedido, mudanca) é chamada a cada mudança de estado (alimenta a Subscription pedido_atualizado)."""
         self._listeners.append(fn)
 
     def _notify(self, order: dict[str, Any]) -> None:
